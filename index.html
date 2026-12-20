@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>WarFriend</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#050510;color:#fff;font-family:system-ui;position:fixed;inset:0}
+#game{position:fixed;inset:0;width:100%;height:100%;background:#000;overflow:hidden;touch-action:none}
+#camWrap{position:absolute;left:-12%;top:-12%;width:124%;height:124%}
+#cam{width:100%;height:100%;object-fit:cover;background:#111}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:10px 12px;z-index:10;pointer-events:none;gap:8px}
+.hudBox{background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:8px 12px;flex:1}
+#hpBarWrap,#enemyBarWrap{width:100%;height:12px;background:rgba(255,255,255,.25);border-radius:20px;overflow:hidden;margin-top:4px}
+#hpBar{height:100%;width:100%;background:#00ff88}
+#enemyBar{height:100%;width:100%;background:#ff2d55}
+#pts{font-size:20px;font-weight:900}
+#cross{position:absolute;top:50%;left:50%;width:80px;height:80px;margin-left:-40px;margin-top:-40px;border:3px solid #00f0ff;border-radius:50%;z-index:5;pointer-events:none;box-shadow:0 0 20px rgba(0,240,255,.7)}
+#crossDot{position:absolute;width:8px;height:8px;background:#ff2d78;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%)}
+#enemy{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;text-align:center;pointer-events:none}
+#enemyAvatar{font-size:90px;filter:drop-shadow(0 0 15px red)}
+#enemyName{background:rgba(255,0,0,.85);padding:3px 10px;border-radius:20px;font-size:13px;font-weight:800}
+#enemyHp{width:90px;height:8px;background:rgba(255,255,255,.35);border-radius:10px;margin:5px auto;overflow:hidden}
+#enemyHpFill{height:100%;width:100%;background:#ff2d55}
+#hitMark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:55px;color:#ff2d78;z-index:7;opacity:0;pointer-events:none;font-weight:900}
+#hitMark.show{opacity:1}
+#msg{position:absolute;top:30%;left:0;right:0;text-align:center;font-size:32px;font-weight:900;z-index:12;text-shadow:0 3px 10px #000;pointer-events:none;display:none}
+#msg small{display:block;font-size:16px;color:#ddd;margin-top:6px}
+#gunWrap{position:absolute;bottom:0;right:10px;z-index:6;pointer-events:none;width:280px;height:190px}
+#gunImg{width:100%;height:100%}
+#gunWrap.fire #gunImg{transform:scale(1.08) rotate(-3deg)}
+#fireBtn{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:115px;height:115px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff5c8a,#b3003a);border:5px solid #fff;color:#fff;font-size:18px;font-weight:900;z-index:8}
+#rotate{position:fixed;inset:0;background:#050510;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+.screen{position:absolute;inset:0;background:linear-gradient(180deg,#0a0a1f,#050510);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;overflow-y:auto}
+.screen h1{font-size:46px;font-weight:900}
+.screen h1 b{color:#00f0ff}.screen h1 span{color:#ff2d78}
+.box{background:#151533;border:1px solid #2a2a5a;border-radius:18px;padding:16px;width:100%;max-width:380px}
+.box h3{color:#00f0ff;margin-bottom:8px}
+input,select{width:100%;padding:12px;border-radius:12px;border:1px solid #444;background:#0a0a1f;color:#fff;font-size:16px;text-align:center}
+.btn{width:100%;padding:13px;border:none;border-radius:12px;font-weight:900;font-size:16px;cursor:pointer;margin-top:10px}
+.btnBlue{background:linear-gradient(90deg,#00f0ff,#0077ff);color:#fff}
+.btnPink{background:linear-gradient(90deg,#ff2d78,#b3003a);color:#fff}
+.btnWhite{background:#fff;color:#000}
+.btnDark{background:#333;color:#fff}
+.optRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.opt{padding:9px 14px;border-radius:20px;background:#22224a;border:2px solid #444;color:#fff;cursor:pointer;font-size:13px;font-weight:700}
+.opt.active{border-color:#00f0ff;background:#1e3a4a;color:#00f0ff}
+.friendRow{display:flex;justify-content:space-between;align-items:center;background:#0a0a1f;padding:10px 12px;border-radius:12px;margin-top:8px}
+#myCode{font-size:30px;font-weight:900;letter-spacing:5px;color:#00f0ff;background:#000;padding:10px;border-radius:12px;border:2px dashed #00f0ff}
+#status{font-size:13px;color:#ffcc00;min-height:18px}
+#permError{color:#ff7b94;font-size:12px;display:none}
+#sideBtns{position:absolute;right:14px;top:80px;display:flex;flex-direction:column;gap:8px;z-index:9}
+.iconBtn{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:20px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="game">
+<div id="camWrap"><video id="cam" autoplay playsinline muted></video></div>
+<div id="vignette"></div>
+<div id="hud">
+<div class="hudBox"><div>😎 <span id="myName">أنت</span></div><div id="hpBarWrap"><div id="hpBar"></div></div><div><span id="hp">100</span> HP</div></div>
+<div class="hudBox" style="flex:0 0 80px;text-align:center"><div id="pts">0</div><div style="font-size:10px;color:#aaa">SCORE</div></div>
+<div class="hudBox"><div>🎯 <span id="enemyNameTxt">رفيقك</span></div><div id="enemyBarWrap"><div id="enemyBar"></div></div><div><span id="enemyHpTxt">100</span> HP</div></div>
+</div>
+<div id="sideBtns"><button class="iconBtn" onclick="toggleSound(event)">🔊</button><button class="iconBtn" onclick="leaveRoom(event)">🚪</button></div>
+<div id="enemy" style="display:none"><div id="enemyAvatar">🧑‍🚀</div><div id="enemyName">رفيقك</div><div id="enemyHp"><div id="enemyHpFill"></div></div></div>
+<div id="cross"><div id="crossDot"></div></div>
+<div id="hitMark">✕</div>
+<div id="msg"></div>
+<div id="gunWrap"><svg id="gunImg" viewBox="0 0 300 190" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a5a"/><stop offset="1" stop-color="#111118"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff2d78"/><stop offset="1" stop-color="#b3003a"/></linearGradient></defs><rect x="20" y="55" width="210" height="28" rx="6" fill="url(#g)"/><rect x="200" y="48" width="70" height="12" rx="4" fill="#222"/><rect x="230" y="30" width="12" height="22" fill="#333"/><rect x="20" y="60" width="40" height="8" fill="#00f0ff" opacity=".8"/><circle cx="250" cy="70" r="10" fill="none" stroke="#00f0ff" stroke-width="3"/><rect x="70" y="83" width="22" height="55" rx="6" fill="#222" transform="rotate(8 80 90)"/><rect x="150" y="83" width="28" height="40" rx="6" fill="#222"/><rect x="45" y="38" width="90" height="18" rx="5" fill="url(#g2)"/><rect x="55" y="30" width="70" height="10" rx="5" fill="#111"/><circle cx="70" cy="35" r="4" fill="#00f0ff"/><text x="130" y="75" font-size="14" fill="#fff" font-weight="800" text-anchor="middle">WARFRIEND</text></svg></div>
+<button id="fireBtn" onclick="shoot(event)">🔥<br>FIRE</button>
+
+<!-- القائمة الرئيسية -->
+<div id="menu" class="screen">
+<h1>WAR<b>FRIEND</b> <span>AR</span></h1>
+<p>أنت ورفيقك بنفس الغيم، بتقوّصو على بعض!</p>
+<button id="installBtn" onclick="installApp()" style="background:#fff;color:#000;border:none;padding:12px 22px;border-radius:30px;font-weight:900;cursor:pointer;width:100%;max-width:380px">📲 تثبيت التطبيق</button>
+<div class="box">
+<label>👤 اسمك باللعبة</label>
+<input id="playerName" placeholder="مثلا: زين" maxlength="12" value="زين">
+<button class="btn btnBlue" onclick="showScreen('playScreen')">▶ PLAY - العب</button>
+<button class="btn btnPink" onclick="showScreen('friendsScreen')">👥 أصدقائي</button>
+<button class="btn btnDark" onclick="showScreen('settingsScreen')">⚙️ إعدادات اللعبة</button>
+<button class="btn btnDark" onclick="testCamera()">📷 جرّب الكاميرا</button>
+<div id="camTest" style="font-size:12px;color:#aaa;margin-top:8px">الكاميرا: بانتظار التجربة</div>
+<div id="permError"></div>
+</div>
+<div style="font-size:11px;color:#777">18+ • العب بمكان خاص مغلق فقط</div>
+</div>
+
+<!-- شاشة PLAY -->
+<div id="playScreen" class="screen" style="display:none">
+<h1>▶ PLAY</h1>
+<div class="box">
+<h3>🔫 اختار سلاحك</h3>
+<div class="optRow">
+<button class="opt active" onclick="pickWeapon(this,'viper')">🔫 Viper</button>
+<button class="opt" onclick="pickWeapon(this,'falcon')">🎯 Falcon</button>
+<button class="opt" onclick="pickWeapon(this,'havoc')">💥 Havoc</button>
+</div>
+<h3 style="margin-top:14px">❤️ قديش دمك؟</h3>
+<div class="optRow">
+<button class="opt" onclick="pickHp(this,100)">100</button>
+<button class="opt active" onclick="pickHp(this,200)">200</button>
+<button class="opt" onclick="pickHp(this,500)">500</button>
+</div>
+<h3 style="margin-top:14px">⏱️ مدة الجولة؟</h3>
+<div class="optRow">
+<button class="opt active" onclick="pickTime(this,3)">3 دقايق</button>
+<button class="opt" onclick="pickTime(this,5)">5 دقايق</button>
+<button class="opt" onclick="pickTime(this,10)">10 دقايق</button>
+</div>
+<button class="btn btnBlue" onclick="createRoom()">➕ اعمل روم جديد</button>
+<div id="myCode" style="display:none"></div>
+<button id="copyBtn" class="btn btnWhite" style="display:none" onclick="copyCode()">📋 انسخ الكود وابعتو لرفيقك</button>
+<div id="status"></div>
+</div>
+<div class="box">
+<h3>🚪 ادخل على روم رفيقك</h3>
+<input id="joinCode" placeholder="حط كود الروم هون" maxlength="8">
+<button class="btn btnPink" onclick="joinRoom()">🚀 ادخل على الروم</button>
+</div>
+<button class="btn btnDark" onclick="showScreen('menu')">⬅ رجوع للقائمة</button>
+</div>
+
+<!-- شاشة الأصدقاء -->
+<div id="friendsScreen" class="screen" style="display:none">
+<h1>👥 أصدقائي</h1>
+<div class="box">
+<h3>➕ ضيف صديق</h3>
+<input id="friendName" placeholder="اسم رفيقك">
+<input id="friendCode" placeholder="كود رفيقك - مثلا WF-XXXXX" style="margin-top:8px">
+<button class="btn btnBlue" onclick="addFriend()">➕ إضافة صديق</button>
+<div id="friendsList"></div>
+</div>
+<button class="btn btnDark" onclick="showScreen('menu')">⬅ رجوع</button>
+</div>
+
+<!-- شاشة الإعدادات -->
+<div id="settingsScreen" class="screen" style="display:none">
+<h1>⚙️ إعدادات</h1>
+<div class="box">
+<h3>🔊 الصوت</h3>
+<div class="optRow"><button class="opt active" onclick="setSound(this,true)">🔊 شغال</button><button class="opt" onclick="setSound(this,false)">🔇 مطفي</button></div>
+<h3 style="margin-top:12px">📱 حركة التلفون</h3>
+<div class="optRow"><button class="opt active" onclick="setGyro(this,true)">📱 جيروسكوب</button><button class="opt" onclick="setGyro(this,false)">👆 لمس بإصبعك</button></div>
+<h3 style="margin-top:12px">🎯 قوة السلاح</h3>
+<div class="optRow"><button class="opt" onclick="setDmg(this,15)">خفيف</button><button class="opt active" onclick="setDmg(this,25)">عادي</button><button class="opt" onclick="setDmg(this,50)">قوي</button></div>
+<h3 style="margin-top:12px">🌍 الخريطة</h3>
+<select id="mapSelect"><option>🏠 غرفة - البيت</option><option>🌳 حديقة البيت</option><option>🏫 مدرسة</option></select>
+</div>
+<button class="btn btnDark" onclick="showScreen('menu')">⬅ رجوع</button>
+</div>
+
+</div>
+<div id="rotate"><div>📱↻</div><h2>اقلب تلفونك بالعرض</h2><p style="color:#aaa">اللعبة بتشتغل بالعرض بس</p></div>
+<script src="./game.js"></script>
+</body>
+</html>
