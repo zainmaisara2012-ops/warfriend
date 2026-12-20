@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>WarFriend AR</title>
+<link rel="manifest" href="./manifest.json">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:Arial;color:#fff;touch-action:none;user-select:none;background:#000}
+#app{position:fixed;inset:0;width:100%;height:100%;height:100dvh;background:#000;overflow:hidden}
+#camera{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:#111}
+#room-bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;background-size:cover;background-position:center;display:none}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:10;gap:8px}
+.bar-box{background:rgba(0,0,0,.65);padding:8px 10px;border-radius:12px;border:1px solid #444;min-width:125px;flex:1}
+.bar{height:12px;background:#333;border-radius:6px;overflow:hidden;margin-top:4px}
+#my-hp-fill{height:100%;width:100%;background:#00ff88;transition:width .3s}
+#enemy-hp-fill{height:100%;width:100%;background:#ff2d55;transition:width .3s}
+#score-box{text-align:center;background:rgba(0,0,0,.65);padding:8px 10px;border-radius:12px;border:1px solid #444}
+#score{font-size:20px;font-weight:bold;color:#00d4ff}
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60px;height:60px;z-index:5;pointer-events:none}
+#crosshair:before,#crosshair:after{content:'';position:absolute;background:#00d4ff}
+#crosshair:before{left:50%;top:0;width:2px;height:100%}
+#crosshair:after{top:50%;left:0;height:2px;width:100%}
+#crosshair-circle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border:2px solid #00d4ff;border-radius:50%}
+#enemy{position:absolute;top:38%;left:55%;width:90px;height:140px;z-index:4;background:#ff2d55;border-radius:20px 20px 10px 10px;display:flex;align-items:center;justify-content:center;font-size:42px;border:3px solid #fff;box-shadow:0 0 20px #ff2d55;transition:all .4s}
+#enemy-name{position:absolute;top:-26px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);padding:2px 8px;border-radius:8px;font-size:12px;white-space:nowrap}
+#gun{position:absolute;bottom:18px;right:18px;z-index:10;text-align:center}
+#gun-img{font-size:80px;filter:drop-shadow(0 0 15px #00d4ff)}
+#ammo{background:rgba(0,0,0,.7);padding:6px;border-radius:10px;font-weight:bold}
+#shoot-btn{position:absolute;bottom:28px;left:28px;width:95px;height:95px;border-radius:50%;background:#ff2d55;border:4px solid #fff;font-size:28px;z-index:20;cursor:pointer;box-shadow:0 0 25px #ff2d55}
+#reload-btn{position:absolute;bottom:30px;left:140px;width:62px;height:62px;border-radius:50%;background:#222;border:2px solid #fff;color:#fff;z-index:20}
+#top-btns{position:absolute;top:70px;left:10px;display:flex;gap:8px;z-index:20}
+.top-btn{background:rgba(0,0,0,.65);border:1px solid #555;color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer}
+#start-screen,#settings-screen,#rooms-screen,#friend-screen,#join-screen{position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;overflow-y:auto}
+#settings-screen,#rooms-screen,#friend-screen,#join-screen{display:none}
+.big-btn{padding:15px 35px;font-size:20px;font-weight:bold;background:#00d4ff;color:#000;border:none;border-radius:14px;cursor:pointer;width:280px}
+.sec-btn{padding:12px 25px;background:#222;color:#fff;border:1px solid #555;border-radius:12px;cursor:pointer;width:280px}
+.room-card{width:280px;padding:14px;background:#1a1a1a;border:2px solid #333;border-radius:14px;cursor:pointer;text-align:right}
+.room-card.active{border-color:#00d4ff;background:#0a2a35}
+.setting-row{width:280px;display:flex;justify-content:space-between;align-items:center;background:#1a1a1a;padding:12px;border-radius:12px}
+.setting-row select,.setting-row input{background:#000;color:#fff;border:1px solid #555;padding:6px;border-radius:8px}
+input.big-input{width:280px;padding:14px;background:#1a1a1a;border:1px solid #555;color:#fff;border-radius:12px;font-size:18px;text-align:center}
+#my-id-box{background:#0a2a35;border:2px dashed #00d4ff;padding:16px;border-radius:14px;width:280px}
+#my-id{font-size:32px;font-weight:bold;letter-spacing:5px;color:#00d4ff}
+#hit-effect{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(circle,transparent 60%,rgba(255,0,0,.5) 100%);display:none;z-index:15;pointer-events:none}
+#conn-status{font-size:13px;color:#aaa}
+</style>
+</head>
+<body>
+<div id="app">
+<video id="camera" autoplay playsinline muted></video>
+<div id="room-bg"></div>
+
+<div id="hud">
+  <div class="bar-box"><div>❤️ <span id="my-name-label">دمك</span></div><div class="bar"><div id="my-hp-fill"></div></div><div id="my-hp-text">100 / 100</div></div>
+  <div id="score-box"><div id="score">0 : 0</div><div id="timer">02:00</div><div id="room-name">🏠 غرفة الجلوس</div><div id="vs-label" style="font-size:12px;color:#00d4ff"></div></div>
+  <div class="bar-box"><div>🎯 <span id="enemy-name-label">دم رفيقك</span></div><div class="bar"><div id="enemy-hp-fill"></div></div><div id="enemy-hp-text">100 / 100</div></div>
+</div>
+
+<div id="top-btns">
+  <button class="top-btn" onclick="openSettings()">⚙️ اعدادات</button>
+  <button class="top-btn" onclick="openRooms()">🏠 الغرفة</button>
+</div>
+
+<div id="crosshair"><div id="crosshair-circle"></div></div>
+<div id="enemy"><div id="enemy-name">😎 رفيقك</div>🤖</div>
+<div id="gun"><div id="gun-img">🔫</div><div id="ammo">🔫 30 / 90</div></div>
+<button id="shoot-btn">🔥</button>
+<button id="reload-btn">↻<br>تلقيم</button>
+<div id="hit-effect"></div>
+
+<!-- الشاشة الرئيسية - بدون زر العب الان -->
+<div id="start-screen">
+  <div style="font-size:60px">🔫</div>
+  <h1 style="font-size:36px">WARFRIEND <span style="color:#00d4ff">AR</span></h1>
+  <p>صوّب على رفيقك وقوّص! اللي بيخلص دم الثاني بيربح</p>
+  <input id="main-name" class="big-input" placeholder="اكتب اسمك هون... مثلا زين" value="زين">
+  <button class="big-btn" onclick="createRoom()">🎮 العب مع صديق<br><small style="font-size:13px;font-weight:normal">اعمل روم واعطي الآيدي لرفيقك</small></button>
+  <button class="sec-btn" onclick="showJoin()">🚪 دخول إلى روم<br><small style="font-size:12px">حط آيدي رفيقك وادخل</small></button>
+  <button class="sec-btn" onclick="openRooms()">🏠 اختار الغرفة</button>
+  <button class="sec-btn" onclick="openSettings()">⚙️ الاعدادات</button>
+  <p style="color:#888;font-size:13px">اللعبة بتفتح بالعرض لحالها</p>
+</div>
+
+<!-- شاشة انشاء روم -->
+<div id="friend-screen">
+  <h2>🎮 رومك جاهز!</h2>
+  <p>ابعت هاد الآيدي لرفيقك</p>
+  <div id="my-id-box"><div style="font-size:13px;color:#aaa">آيدي الروم تبعك:</div><div id="my-id">----</div><button class="sec-btn" style="width:100%;margin-top:10px" onclick="copyId()">📋 نسخ الآيدي</button></div>
+  <p id="conn-status">⏳ عم نستنى رفيقك يدخل...</p>
+  <p id="friend-joined" style="display:none;color:#00ff88;font-weight:bold"></p>
+  <button id="start-game-btn" class="big-btn" style="display:none" onclick="startGame()">ابدأ القتال 🔥</button>
+  <button class="sec-btn" onclick="backToMain()">رجوع</button>
+</div>
+
+<!-- شاشة دخول روم -->
+<div id="join-screen">
+  <h2>🚪 دخول إلى روم</h2>
+  <p>حط آيدي رفيقك اللي بعتلك ياه</p>
+  <input id="join-id" class="big-input" placeholder="مثلا: A7K2" maxlength="6" style="text-transform:uppercase">
+  <input id="join-name" class="big-input" placeholder="اسمك">
+  <p id="join-status"></p>
+  <button class="big-btn" onclick="joinRoom()">دخول 🔥</button>
+  <button class="sec-btn" onclick="backToMain()">رجوع</button>
+</div>
+
+<div id="rooms-screen">
+  <h2>🏠 اختار الغرفة / الروم</h2>
+  <div class="room-card active" data-room="living" onclick="selectRoom('living',this)"><b>🛋️ غرفة الجلوس</b><br><small>خلفية صالون</small></div>
+  <div class="room-card" data-room="bedroom" onclick="selectRoom('bedroom',this)"><b>🛏️ غرفة النوم</b><br><small>اضاءة هادية</small></div>
+  <div class="room-card" data-room="garden" onclick="selectRoom('garden',this)"><b>🌳 الحديقة</b><br><small>لعب برا</small></div>
+  <div class="room-card" data-room="camera" onclick="selectRoom('camera',this)"><b>📷 كاميرا حقيقية</b><br><small>كاميرا تلفونك الحقيقية</small></div>
+  <button class="big-btn" onclick="closeAll()">تم ✅</button>
+</div>
+
+<div id="settings-screen">
+  <h2>⚙️ الاعدادات</h2>
+  <div class="setting-row"><span>🔊 الصوت</span><select id="set-sound"><option value="on">شغال</option><option value="off">مطفي</option></select></div>
+  <div class="setting-row"><span>📳 الاهتزاز</span><select id="set-vibrate"><option value="on">شغال</option><option value="off">مطفي</option></select></div>
+  <div class="setting-row"><span>🎯 حساسية التصويب</span><select id="set-sens"><option value="easy">سهلة</option><option value="normal" selected>عادية</option><option value="hard">صعبة</option></select></div>
+  <div class="setting-row"><span>⏱️ وقت المباراة</span><select id="set-time"><option value="60">1 دقيقة</option><option value="120" selected>2 دقيقة</option><option value="300">5 دقايق</option></select></div>
+  <div class="setting-row"><span>❤️ الدم</span><select id="set-hp"><option value="50">50</option><option value="100" selected>100</option><option value="200">200</option></select></div>
+  <button class="big-btn" onclick="saveSettings()">حفظ ✅</button>
+  <button class="sec-btn" onclick="closeAll()">رجوع</button>
+</div>
+
+</div>
+<script src="./game.js"></script>
+</body>
+</html>
